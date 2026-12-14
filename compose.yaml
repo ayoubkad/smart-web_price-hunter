@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: price-hunter-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pricehunter}
+      POSTGRES_USER: ${POSTGRES_USER:-pricehunter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pricehunter_dev_password}
+      TZ: UTC
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pricehunter} -d ${POSTGRES_DB:-pricehunter}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - price-hunter-net
+
+  app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: price-hunter-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-pricehunter}
+      POSTGRES_USER: ${POSTGRES_USER:-pricehunter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pricehunter_dev_password}
+      SPRING_THREADS_VIRTUAL_ENABLED: "true"
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0 -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
+      TZ: UTC
+      HUNTER_SECURITY_ALLOW_LOOPBACK_FOR_TESTS: "false"
+      HUNTER_SCHEDULER_POLL_DELAY_MS: ${HUNTER_SCHEDULER_POLL_DELAY_MS:-15000}
+      HUNTER_SCHEDULER_BATCH_SIZE: ${HUNTER_SCHEDULER_BATCH_SIZE:-50}
+      HUNTER_SCHEDULER_MAX_CONCURRENT_FETCHES: ${HUNTER_SCHEDULER_MAX_CONCURRENT_FETCHES:-10}
+      HUNTER_SCHEDULER_JITTER_RATIO: ${HUNTER_SCHEDULER_JITTER_RATIO:-0.10}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - price-hunter-net
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  price-hunter-net:
+    driver: bridge
