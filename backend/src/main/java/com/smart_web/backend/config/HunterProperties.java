@@ -24,7 +24,8 @@ public record HunterProperties(
             @Min(1) int maxConcurrentFetches,
             @DecimalMin("0.0") @DecimalMax("0.5") double jitterRatio,
             @Min(60) int maxBackoffSec
-    ) {}
+    ) {
+    }
 
     public record Http(
             @Min(500) int connectTimeoutMs,
@@ -32,25 +33,34 @@ public record HunterProperties(
             @Min(0) int maxRedirects,
             @Min(1024) int maxResponseBytes,
             @NotBlank String userAgent
-    ) {}
+    ) {
+    }
 
     public record Security(
             boolean allowLoopbackForTests
-    ) {}
+    ) {
+    }
 
     public record Notifications(
             @Min(50) int maxExcerptLength,
             @NotNull @Valid Discord discord,
             @NotNull @Valid Telegram telegram
     ) {
-        public record Discord(
-                String webhookUrl
-        ) {}
+        public record Discord(String webhookUrl) {
+            public boolean isConfigured() {
+                return webhookUrl != null && !webhookUrl.isBlank();
+            }
+        }
 
         public record Telegram(
                 @NotBlank String apiBaseUrl,
                 String botToken,
                 String chatId
-        ) {}
+        ) {
+            public boolean isConfigured() {
+                return botToken != null && !botToken.isBlank()
+                        && chatId != null && !chatId.isBlank();
+            }
+        }
     }
 }
